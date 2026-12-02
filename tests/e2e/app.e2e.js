@@ -208,6 +208,47 @@ test('editor: paint, validate, verify with the solver, test-play, share and re-i
   await ctx.close();
 });
 
+test('updates: never interrupt a level by themselves; "update now" carries the level across the reload', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 720 } });
+  // Stand in for revision's appUpdate, which revision gives every page it serves.
+  await ctx.addInitScript(() => {
+    const u = new EventTarget();
+    u.waiting = null; u.current = 'v1';
+    u.reload = async () => { sessionStorage.setItem('reloaded', '1'); location.reload(); };
+    u.update = async () => u.waiting;
+    window.appUpdate = u;
+    window.__offerUpdate = () => { u.waiting = 'v2'; const e = new Event('updatefound', { cancelable: true }); e.oldVersion = 'v1'; e.newVersion = 'v2'; u.dispatchEvent(e); };
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => window.__runekeep);
+  await page.click('#btnPlay'); await page.locator('#levelGrid .card').first().click();
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.__offerUpdate());
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('reloaded')), null, 'no reload while a level is being played');
+  assert.equal(await page.locator('#btnHudUpdate').isVisible(), true, 'a "new version" control appears');
+  await page.keyboard.press('Escape');
+  const before = await page.evaluate(() => { const s = window.__runekeep.run.state; return { x: s.p.x, y: s.p.y, tick: s.tick }; });
+  await page.getByRole('button', { name: /Update now/ }).click();
+  await page.waitForFunction(() => sessionStorage.getItem('reloaded') === '1' && window.__runekeep?.run.state);
+  const after = await page.evaluate(() => { const s = window.__runekeep.run.state; return { x: s.p.x, y: s.p.y, tick: s.tick, def: window.__runekeep.run.def.id }; });
+  assert.deepEqual({ x: after.x, y: after.y, tick: after.tick }, before, 'the level resumes exactly where it was');
+  assert.equal(after.def, 'first-steps');
+  assert.equal(await page.locator('#dlgTitle').textContent(), 'Paused', 'and waits, paused, for the player');
+  // At a menu, an update is taken straight away.
+  await page.evaluate(() => sessionStorage.removeItem('reloaded'));
+  await page.click('#dlgButtons .btn:last-child');
+  await page.click('[data-go="menu"]');
+  await page.evaluate(() => window.__offerUpdate());
+  await page.waitForFunction(() => sessionStorage.getItem('reloaded') === '1');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('installable: manifest and icons are served and a service worker takes control', async () => {
   const { ctx, page, errors } = await open();
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());

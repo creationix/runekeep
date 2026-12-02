@@ -6,7 +6,9 @@ import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { Editor, blankLevel, THEMES } from './editor.js';
 import { store, encodeLevel, decodeLevel } from './store.js';
-import { playEvents, unlockAudio, setMuted } from './audio.js';
+import { playEvents, unlockAudio, setMuted, setAudioVisible } from './audio.js';
+import { ready as offlineReady, setBusy, beforeReload, updateWhenIdle, updateNow, updateWaiting, versionLabel, saveHandover, takeHandover } from './update.js';
+import { encodeInputs } from './sim.js';
 import { sprites } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +17,7 @@ const renderer = new Renderer($('view'));
 const input = new Input({ pad: $('pad'), jump: $('btnJump'), cast: $('btnCast') });
 const editor = new Editor({ renderer, canvas: $('view'), palette: $('palette'), onChange: () => { store.saveCustom(editor.def); $('edStatus').textContent = ''; verified = null; } });
 
-const run = { def: null, level: null, state: null, source: 'builtin', index: -1, deaths: 0, deadT: 0, winT: 0, paused: false, demo: null, takeover: false };
+const run = { def: null, level: null, state: null, source: 'builtin', index: -1, deaths: 0, deadT: 0, winT: 0, paused: false, demo: null, takeover: false, inputs: [] };
 let verified = null;      // last solver result for the level open in the editor
 let hud = {};
 
@@ -24,6 +26,7 @@ function go(screen) {
   app.dataset.screen = screen;
   input.clear();
   if (screen === 'levels') buildLevelSelect();
+  keepAwake();
   if (screen === 'game') { renderer.follow = gameEl.dataset.mode === 'play'; renderer.resize(); requestAnimationFrame(() => renderer.resize()); }
 }
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
@@ -37,6 +40,8 @@ function applyTouch() {
   renderer.follow = gameEl.dataset.mode === 'play';
   renderer.resize();
 }
+// Sound starts on the first touch; older iOS counts only some of these events.
+for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, unlockAudio, true);
 addEventListener('pointerdown', (e) => { unlockAudio(); if (e.pointerType === 'touch' && !app.classList.contains('touch') && store.settings.touch === 'auto') { input.usedTouch = true; input.padActive = false; applyTouch(); } }, true);
 addEventListener('keydown', unlockAudio, true);
 addEventListener('resize', () => renderer.resize());
@@ -55,6 +60,7 @@ function dialog(title, html, buttons) {
     box.append(b);
   });
   $('dialog').hidden = false; input.enabled = false; input.clear();
+  showUpdate();
   box.querySelector('button')?.focus();
 }
 function closeDialog() { $('dialog').hidden = true; input.enabled = true; }
@@ -111,7 +117,7 @@ function startLevel(def, source, index = -1, demo = null) {
 }
 function restart() {
   run.state = createState(run.level);
-  run.deadT = 0; run.winT = 0; acc = 0; hud = {};
+  run.deadT = 0; run.winT = 0; acc = 0; hud = {}; run.inputs = [];
   renderer.setLevel(run.level);
 }
 let bannerTimer = 0;
@@ -149,6 +155,7 @@ function tick() {
     if (input.read() || run.takeover) { run.demo = null; banner('', 0); restart(); return; }
     inp = run.demo[s.tick] ?? 0;
   } else inp = input.read();
+  if (!run.demo) run.inputs.push(inp);
   step(s, inp);
   renderer.onEvents(s.events);
   playEvents(s.events);
@@ -182,6 +189,11 @@ function pause() {
   buttons.push([store.settings.muted ? 'Sound: off' : 'Sound: on', () => { store.setSetting('muted', !store.settings.muted); setMuted(store.settings.muted); pause(); }, 'ghost']);
   const t = store.settings.touch;
   buttons.push([`Touch controls: ${t}`, () => { store.setSetting('touch', t === 'auto' ? 'on' : t === 'on' ? 'off' : 'auto'); applyTouch(); pause(); }, 'ghost']);
+  if (document.fullscreenEnabled) {
+    const full = !!document.fullscreenElement;
+    buttons.push([full ? 'Leave full screen' : 'Full screen', () => { (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); run.paused = false; }, 'ghost']);
+  }
+  if (updateWaiting()) buttons.push(['Update now (keeps your progress)', updateNow, '']);
   buttons.push([run.source === 'test' ? 'Back to editor' : 'Quit to chambers', () => { run.paused = false; leaveGame(); }, 'ghost']);
   dialog('Paused', `<p>${esc(run.def.hint || '')}</p>`, buttons);
 }
@@ -193,7 +205,25 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if ($('dialog').hidden) pause(); else if ($('dlgTitle').textContent === 'Paused') { closeDialog(); run.paused = false; } }
   else if (e.code === 'KeyR' && $('dialog').hidden) { run.demo = null; banner('', 0); restart(); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !run.state?.won) pause(); });
+document.addEventListener('visibilitychange', () => {
+  setAudioVisible(!document.hidden);
+  if (document.hidden && !run.state?.won) pause();
+  keepAwake();
+});
+
+// A game keeps the screen on while it is being played.
+let wakeLock = null;
+async function keepAwake() {
+  const playing = app.dataset.screen === 'game' && gameEl.dataset.mode === 'play' && !document.hidden;
+  if (playing && !wakeLock) {
+    try { wakeLock = await navigator.wakeLock?.request('screen'); wakeLock?.addEventListener('release', () => { wakeLock = null; }); } catch { wakeLock = null; }
+  } else if (!playing && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+
+// Android's long press and drag are not stopped by CSS alone.
+for (const type of ['contextmenu', 'dragstart', 'selectstart']) {
+  document.addEventListener(type, (e) => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
+}
 
 // ---- editor ----------------------------------------------------------------
 THEMES.forEach((t, i) => $('edTheme').append(new Option(t.name, i)));
@@ -286,12 +316,49 @@ function padUi(pad) {
 addEventListener('gamepadconnected', () => { input.padActive = true; padSeen = true; applyTouch(); if (app.dataset.screen === 'game') banner('<b>Gamepad connected</b>', 1500); });
 addEventListener('gamepaddisconnected', () => { input.padActive = false; padSeen = false; applyTouch(); });
 
+// ---- updates ---------------------------------------------------------------
+// Busy = a level is under way, a dialog is open, or a level is being edited. A new version is taken at the next pause; if the
+// player asks for it sooner, the level and every input so far are handed across
+// the reload and replayed (the simulation is deterministic), so nothing is lost.
+// Paused counts as busy too: the level is still under way. So does reading any dialog.
+const levelUnderway = () => app.dataset.screen === 'game' && gameEl.dataset.mode === 'play' && !!run.state && !run.state.won && !run.state.dead && !run.demo;
+setBusy(() => levelUnderway() || !$('dialog').hidden || (app.dataset.screen === 'game' && gameEl.dataset.mode === 'edit'));
+beforeReload(() => {
+  if (app.dataset.screen !== 'game' || gameEl.dataset.mode !== 'play' || !run.state || run.demo || run.state.won) return;
+  saveHandover({ def: run.def, source: run.source, index: run.index, deaths: run.deaths, inputs: encodeInputs(run.inputs) });
+});
+function showUpdate() {
+  const waiting = updateWaiting();
+  $('btnUpdate').hidden = !waiting;
+  $('btnHudUpdate').hidden = !waiting;
+}
+$('btnUpdate').addEventListener('click', updateNow);
+$('btnHudUpdate').addEventListener('click', updateNow);
+window.appUpdate?.addEventListener('updatefound', showUpdate);
+function resumeHandover() {
+  const h = takeHandover();
+  if (!h) return;
+  try {
+    if (validateLevel(h.def).length) return;
+    startLevel(h.def, h.source, h.index);
+    run.deaths = h.deaths | 0;
+    for (const m of decodeInputs(h.inputs)) { run.inputs.push(m); step(run.state, m); }
+    if (run.state.dead || run.state.won) restart();
+    banner('<b>Updated</b>Carry on where you left off', 2000);
+    pause();
+  } catch {
+    run.state = null;
+    go('menu');
+  }
+}
+
 // ---- main loop -------------------------------------------------------------
 let last = 0, acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   padUi(input.pollPad());
+  updateWhenIdle();
   if (app.dataset.screen !== 'game') return;
   if (gameEl.dataset.mode === 'edit') { editor.draw(); return; }
   if (!run.state) return;
@@ -319,7 +386,7 @@ document.addEventListener('touchend', (e) => {
 }, { passive: false });
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault());
-for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, (e) => { if (app.dataset.screen === 'game') e.preventDefault(); });
 
 // ---- boot ------------------------------------------------------------------
 (function menuArt() {
@@ -341,9 +408,10 @@ let installEvt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('btnInstall').hidden = false; });
 $('btnInstall').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('btnInstall').hidden = true; } });
 addEventListener('appinstalled', () => { $('btnInstall').hidden = true; });
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('offlineNote').textContent = 'Ready to play offline.'; }).catch(() => {});
-}
+offlineReady.then((ok) => { if (ok) $('offlineNote').textContent = 'Ready to play offline.'; });
+$('versionNote').textContent = `Version ${versionLabel()}`;
+showUpdate();
+resumeHandover();
 
 // Test hook: lets the browser tests drive and inspect the running game.
 window.__runekeep = { run, store, input, startLevel, LEVELS, SOLUTIONS, decodeInputs, editor, openEditor };

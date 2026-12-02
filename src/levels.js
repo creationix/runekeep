@@ -10,7 +10,7 @@
 // After changing a level run `npm run solve` to regenerate its verified solution.
 export const LEVELS = [
   {
-    id: 'first-steps', name: 'First Steps', theme: 0, time: 120,
+    id: 'first-steps', name: 'First Steps', theme: 0,
     hint: 'Climb ladders with Up. Grab the key, then find the door.',
     map: [
       '                        ',
@@ -31,7 +31,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'rope-trick', name: 'Rope Trick', theme: 1, time: 150,
+    id: 'rope-trick', name: 'Rope Trick', theme: 1,
     hint: 'Hold Up to catch a rope. Jump while climbing to hop off.',
     map: [
       '########################',
@@ -52,7 +52,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'bolt-from-the-blue', name: 'Bolt from the Blue', theme: 2, time: 150,
+    id: 'bolt-from-the-blue', name: 'Bolt from the Blue', theme: 2,
     hint: 'A bolt scroll holds three shots. Cast it at whatever is in your way.',
     map: [
       '########################',
@@ -73,7 +73,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'bat-country', name: 'Bat Country', theme: 3, time: 150,
+    id: 'bat-country', name: 'Bat Country', theme: 3,
     hint: 'Bats never stop and never turn early. Watch, then move.',
     map: [
       '########################',
@@ -94,7 +94,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'crumbling-hall', name: 'Crumbling Hall', theme: 4, time: 150,
+    id: 'crumbling-hall', name: 'Crumbling Hall', theme: 4,
     hint: 'Cracked stone falls away moments after you step on it. Keep moving.',
     map: [
       '########################',
@@ -115,7 +115,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'cold-snap', name: 'Cold Snap', theme: 1, time: 150,
+    id: 'cold-snap', name: 'Cold Snap', theme: 1,
     hint: 'Frost stops every creature for a few seconds. Frozen things are harmless.',
     map: [
       '########################',
@@ -136,7 +136,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'leap-of-faith', name: 'Leap of Faith', theme: 0, time: 150,
+    id: 'leap-of-faith', name: 'Leap of Faith', theme: 0,
     hint: 'A long fall is fatal - unless a feather spell is carrying you.',
     map: [
       '########################',
@@ -157,7 +157,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'gate-hopping', name: 'Gate Hopping', theme: 3, time: 150,
+    id: 'gate-hopping', name: 'Gate Hopping', theme: 3,
     hint: 'Stand in a portal and tap Up. Matching colours are linked.',
     map: [
       '########################',
@@ -178,7 +178,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'furnace', name: 'The Furnace', theme: 2, time: 180,
+    id: 'furnace', name: 'The Furnace', theme: 2,
     hint: 'Flame jets breathe in a steady rhythm. A ward lets you walk through fire.',
     map: [
       '########################',
@@ -199,7 +199,7 @@ export const LEVELS = [
     ],
   },
   {
-    id: 'gauntlet', name: 'The Gauntlet', theme: 4, time: 180,
+    id: 'gauntlet', name: 'The Gauntlet', theme: 4,
     hint: 'Everything you have learned. The portal up top is a quick way home.',
     map: [
       '########################',

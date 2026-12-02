@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node --test tests/*.test.js",
+    "test": "node code-budget.mjs && node --test tests/*.test.js",
+    "budget": "node code-budget.mjs --show",
     "test:e2e": "node --test tests/e2e/*.e2e.js",
     "solve": "node tools/solve.js",
     "icons": "node tools/make-icons.js"

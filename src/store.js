@@ -26,12 +26,12 @@ export const store = {
 
 /** Levels travel as URL-safe base64 JSON so they can be shared as a link. */
 export function encodeLevel(def) {
-  const json = JSON.stringify({ name: def.name, theme: def.theme, time: def.time, map: def.map });
+  const json = JSON.stringify({ name: def.name, theme: def.theme, map: def.map });
   return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 export function decodeLevel(code) {
   const text = code.trim();
   const json = text.startsWith('{') ? text : decodeURIComponent(escape(atob(text.replace(/^.*#l=/, '').replace(/-/g, '+').replace(/_/g, '/'))));
   const d = JSON.parse(json);
-  return { id: 'custom-' + Date.now().toString(36), name: String(d.name || 'Imported').slice(0, 40), theme: d.theme | 0, time: Math.min(600, Math.max(10, d.time | 0 || 120)), map: (d.map || []).map(String) };
+  return { id: 'custom-' + Date.now().toString(36), name: String(d.name || 'Imported').slice(0, 40), theme: d.theme | 0, map: (d.map || []).map(String) };
 }

@@ -4,16 +4,22 @@
   --font: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #05061a; color: var(--ink); font: 15px/1.45 var(--font); overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; background: #05061a; color: var(--ink); font: 15px/1.45 var(--font); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { -webkit-user-select: none; user-select: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* No browser gestures at all on the game itself: no double-tap zoom, pinch or pull-to-refresh. */
 #game, #game *, #menu, #dialog { touch-action: none; }
-#game #palette, #game #editor, .panel { touch-action: pan-x pan-y; }
-.scroll { touch-action: pan-y; }
-#app { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+#game #palette, #game #editor, .panel { touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.scroll { touch-action: pan-y; overscroll-behavior: contain; }
+input, textarea { -webkit-touch-callout: default; }
+#app { position: fixed; inset: 0; height: 100dvh;
   background: radial-gradient(120% 90% at 50% 0%, var(--bg2), var(--bg) 60%, #05061a); }
-.screen { display: none; position: absolute; inset: 0; padding: inherit; flex-direction: column; }
+.screen { display: none; position: absolute; inset: 0; flex-direction: column; }
+/* Only controls and text keep clear of notches and the home bar; the picture runs to every edge. */
+.bar { padding-top: max(4px, env(safe-area-inset-top)) !important; padding-left: max(8px, env(safe-area-inset-left)) !important; padding-right: max(8px, env(safe-area-inset-right)) !important; }
+.scroll { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+#menu { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#editor { padding-bottom: max(10px, env(safe-area-inset-bottom)) !important; }
 #app[data-screen="menu"] #menu, #app[data-screen="levels"] #levels, #app[data-screen="help"] #help, #app[data-screen="game"] #game { display: flex; }
 
 /* ---- shared widgets ---- */
@@ -52,7 +58,7 @@ textarea { font: 12px/1.4 var(--font); width: 100%; height: 7em; color: var(--in
 /* ---- level select ---- */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
 .card { font: inherit; color: var(--ink); text-align: left; background: rgba(46, 44, 155, .35); border: 2px solid var(--line); padding: 10px; cursor: pointer; border-radius: 2px; min-height: 84px; display: flex; flex-direction: column; gap: 2px; }
-.card:hover { border-color: var(--lblue); }
+@media (hover: hover) { .card:hover { border-color: var(--lblue); } }
 .card .n { font-size: 22px; font-weight: 700; color: var(--accent); line-height: 1; }
 .card .t { font-size: 12px; }
 .card .m { font-size: 11px; color: var(--dim); margin-top: auto; }
@@ -77,6 +83,8 @@ textarea { font: 12px/1.4 var(--font); width: 100%; height: 7em; color: var(--in
 #hudName { overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
 #hudHp { color: var(--red); letter-spacing: .1em; }
 #hudGems { color: var(--cyan); } #hudKey { color: var(--accent); } #hudTime { min-width: 3.2em; text-align: right; }
+#btnHudUpdate { background: var(--accent); color: #1a1650; }
+#btnUpdate { margin-top: 14px; background: var(--accent); color: #1a1650; }
 #stage { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
 #view { image-rendering: pixelated; image-rendering: crisp-edges; display: block; touch-action: none; box-shadow: 0 0 0 2px var(--line), 0 0 40px rgba(46, 44, 155, .5); }
 #banner { position: absolute; left: 50%; top: 10%; transform: translateX(-50%); max-width: 92%; text-align: center; padding: 8px 14px; background: rgba(5, 6, 26, .88); border: 2px solid var(--line); font-size: 13px; pointer-events: none; }
@@ -94,7 +102,7 @@ textarea { font: 12px/1.4 var(--font); width: 100%; height: 7em; color: var(--in
 
 /* touch controls */
 #app.touch #game[data-mode="play"] #touch { display: flex; }
-#touch { flex: none; justify-content: space-between; align-items: center; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); gap: 12px; }
+#touch { flex: none; justify-content: space-between; align-items: center; padding: 10px max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); gap: 12px; }
 #pad { position: relative; width: 150px; height: 150px; border-radius: 50%; background: rgba(46, 44, 155, .28); border: 2px solid var(--line); touch-action: none; flex: none; }
 #pad i { position: absolute; width: 0; height: 0; border: 12px solid transparent; opacity: .55; }
 #pad .u { left: 50%; top: 12px; margin-left: -12px; border-bottom-color: var(--ink); border-top-width: 0; }

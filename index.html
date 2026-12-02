@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-update" content="manual">
+<meta name="release" content="dev">
 <title>Runekeep</title>
 <meta name="description" content="Runekeep - a single-screen wizard puzzle platformer with a built-in level editor. Plays offline.">
 <meta name="theme-color" content="#0b0d2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,7 +30,9 @@
         <button id="btnHelp" class="btn">How to play</button>
         <button id="btnInstall" class="btn ghost" hidden>Install app</button>
       </nav>
+      <button id="btnUpdate" class="btn small" hidden>New version - update</button>
       <p class="fine" id="offlineNote"></p>
+      <p class="fine" id="versionNote"></p>
     </div>
   </section>
 
@@ -85,6 +89,7 @@
       <span id="hudKey" title="Key"></span>
       <span id="hudSpell" title="Spell"></span>
       <span id="hudTime" title="Time"></span>
+      <button id="btnHudUpdate" class="btn small" hidden title="A new version is ready">New</button>
     </header>
     <header id="editbar" class="bar">
       <button id="edBack" class="btn small">Done</button>

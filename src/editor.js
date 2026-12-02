@@ -16,7 +16,7 @@ export function blankLevel() {
   for (let y = 0; y < H; y++) map.push(y === 0 || y === H - 1 ? '#'.repeat(W) : '#' + ' '.repeat(W - 2) + '#');
   const put = (x, y, ch) => { map[y] = map[y].slice(0, x) + ch + map[y].slice(x + 1); };
   put(2, H - 2, '@'); put(W / 2, H - 2, 'K'); put(W - 3, H - 2, 'D');
-  return { id: 'custom-' + Date.now().toString(36), name: 'My chamber', theme: 0, time: 120, map };
+  return { id: 'custom-' + Date.now().toString(36), name: 'My chamber', theme: 0, map };
 }
 
 function toolIcon(ch) {

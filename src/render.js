@@ -1,5 +1,5 @@
 // Canvas renderer: chunky 8-bit sprites, lit with modern soft glows and particles.
-import { W, H, T, C, tileAt, flameOn } from './sim.js';
+import { W, H, T, C, flameOn } from './sim.js';
 import { sprites, buildStatic, SPELL_COLORS, PORTAL_COLORS, PAL } from './sprites.js';
 
 export const VIEW_W = W * 16, VIEW_H = H * 16;
@@ -195,4 +195,3 @@ export class Renderer {
     }
   }
 }
-export { tileAt };

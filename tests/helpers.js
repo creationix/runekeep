@@ -5,7 +5,7 @@ export function level(rows, extra = {}) {
   const map = [];
   for (let y = 0; y < H - rows.length; y++) map.push(' '.repeat(W));
   for (const r of rows) map.push(r.padEnd(W, ' '));
-  return parseLevel({ name: 'test', time: 600, ...extra, map });
+  return parseLevel({ name: 'test', ...extra, map });
 }
 export const world = (rows, extra) => createState(level(rows, extra));
 /** Holds an input mask for n frames. */

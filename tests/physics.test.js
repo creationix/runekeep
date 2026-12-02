@@ -323,7 +323,7 @@ test('the door only opens once the key is held; gems are counted', () => {
 });
 
 test('there is no countdown: waiting is always safe', () => {
-  const s = hold(world([' @', FLOOR], { time: 2 }), 0, 2000);
+  const s = hold(world([' @', FLOOR]), 0, 2000);
   assert.equal(s.dead, null); assert.equal(s.hp, C.HP);
 });
 

@@ -67,7 +67,7 @@ test('the solver reports impossible levels as unsolved', () => {
 });
 
 test('the solver refuses malformed levels and the validator explains why', () => {
-  const broken = { name: 'x', time: 60, map: LEVELS[0].map.map((r) => r.replace('K', ' ')) };
+  const broken = { name: 'x', map: LEVELS[0].map.map((r) => r.replace('K', ' ')) };
   assert.match(validateLevel(broken).join(' '), /key/);
   assert.equal(solve(broken).ok, false);
   assert.match(validateLevel({ ...LEVELS[0], map: LEVELS[0].map.slice(1) }).join(' '), /rows/);

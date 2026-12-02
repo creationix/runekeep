@@ -197,7 +197,6 @@ export function sprites() {
   });
   S.nozzle = draw((g) => { R(g, '#4a4a4a', 3, 12, 10, 4); R(g, '#7b7b7b', 3, 12, 10, 1); R(g, '#000000', 5, 13, 6, 2); R(g, '#813338', 6, 14, 4, 1); });
   S.flame = [0, 1, 2].map((f) => draw((g) => {
-    const shape = [[6, 4, '#813338'], [5, 6, '#c8501e'], [4, 8, '#f08a2e'], [5, 6, '#edf171'], [6, 4, '#ffffff']];
     const tall = [13, 11, 12][f];
     R(g, '#c8501e', 5, 13 - tall, 6, tall);
     R(g, '#813338', 4 + (f === 1), 14 - tall + 3, 8 - (f === 1), tall - 4);
@@ -205,7 +204,6 @@ export function sprites() {
     R(g, '#edf171', 6, 19 - tall, 4, tall - 7);
     R(g, '#ffffff', 7, 9, 2, 4);
     R(g, '#f08a2e', 6 + f, 12 - tall, 2, 2); R(g, '#c8501e', 9 - f, 11 - tall, 1, 2);
-    void shape;
   }));
   S.portal = {};
   for (const [id, color] of Object.entries(PORTAL_COLORS)) {

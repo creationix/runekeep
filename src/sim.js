@@ -59,7 +59,6 @@ export function validateLevel(def) {
   if (count.K !== 1) errs.push(`needs exactly one key (K), has ${count.K || 0}`);
   if (count.D !== 1) errs.push(`needs exactly one door (D), has ${count.D || 0}`);
   for (const ch of TELE_CHARS) if (count[ch] && count[ch] !== 2) errs.push(`portal ${ch} must appear exactly twice, appears ${count[ch]}`);
-  if (!(def.time > 0)) errs.push('time limit must be positive');
   return errs;
 }
 
@@ -85,14 +84,14 @@ export function parseLevel(def) {
   }
   return {
     id: def.id || '', name: def.name || 'Untitled', hint: def.hint || '', theme: def.theme | 0,
-    time: def.time || 120, tiles, crumbleSlot, crumbleCount, hasFlame, start, items, enemies, teleports,
+    tiles, crumbleSlot, crumbleCount, hasFlame, start, items, enemies, teleports,
     gemCount: items.filter((i) => i.kind === 'gem').length,
   };
 }
 
 /** Stable content hash of a level's gameplay-relevant data (used to pin stored solutions). */
 export function levelHash(def) {
-  const str = def.map.join('\n') + '|' + def.time;
+  const str = def.map.join('\n');
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(16).padStart(8, '0');

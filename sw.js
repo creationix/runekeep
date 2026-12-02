@@ -2,13 +2,15 @@
 // requests are then served cache-first and refreshed in the background, so the
 // app works with no network and still picks up new versions on the next visit.
 // tests/pwa.test.js fails if a shipped file is missing from this list.
-const CACHE = 'runekeep-v4';
+// Used where revision's own worker is not available (GitHub Pages, npm start).
+const CACHE = 'runekeep-v5';
 const ASSETS = [
   './',
   'index.html',
   'style.css',
   'manifest.webmanifest',
   'icons/icon.svg',
+  'icons/180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/maskable-512.png',
@@ -24,6 +26,7 @@ const ASSETS = [
   'src/audio.js',
   'src/store.js',
   'src/editor.js',
+  'src/update.js',
 ];
 
 self.addEventListener('install', (e) => {

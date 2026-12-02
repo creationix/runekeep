@@ -30,15 +30,25 @@ export class Input {
       this.touchDir = m;
       pad.dataset.dir = (m & IN.L ? 'l' : '') + (m & IN.R ? 'r' : '') + (m & IN.U ? 'u' : '') + (m & IN.D ? 'd' : '');
     };
-    const padEnd = () => { this.touchDir = 0; pad.dataset.dir = ''; };
-    pad.addEventListener('pointerdown', (e) => { this.usedTouch = true; pad.setPointerCapture(e.pointerId); padMove(e); e.preventDefault(); });
-    pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) padMove(e); });
-    pad.addEventListener('pointerup', padEnd); pad.addEventListener('pointercancel', padEnd);
+    // Each control follows the one finger that pressed it, by pointerId.
+    let padFinger = null;
+    const padEnd = (e) => { if (e && e.pointerId !== padFinger) return; padFinger = null; this.touchDir = 0; pad.dataset.dir = ''; };
+    pad.addEventListener('pointerdown', (e) => { this.usedTouch = true; padFinger = e.pointerId; pad.setPointerCapture(e.pointerId); padMove(e); e.preventDefault(); });
+    pad.addEventListener('pointermove', (e) => { if (e.pointerId === padFinger) padMove(e); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(type, padEnd);
+    this.releases = [() => padEnd()];
     for (const [el, mask] of [[jump, IN.JUMP], [cast, IN.CAST]]) {
-      const up = () => { this.touchBtn &= ~mask; el.classList.remove('down'); };
-      el.addEventListener('pointerdown', (e) => { this.usedTouch = true; el.setPointerCapture(e.pointerId); this.touchBtn |= mask; el.classList.add('down'); e.preventDefault(); });
-      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      let finger = null;
+      const up = (e) => { if (e && e.pointerId !== finger) return; finger = null; this.touchBtn &= ~mask; el.classList.remove('down'); };
+      el.addEventListener('pointerdown', (e) => { this.usedTouch = true; finger = e.pointerId; el.setPointerCapture(e.pointerId); this.touchBtn |= mask; el.classList.add('down'); e.preventDefault(); });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, up);
+      this.releases.push(() => up());
     }
+    // A touch cancelled while the app was away would otherwise stay down forever.
+    const forget = () => this.clear();
+    addEventListener('resize', forget);
+    addEventListener('orientationchange', forget);
+    document.addEventListener('visibilitychange', forget);
   }
   /**
    * Reads every connected gamepad once per frame. Understands the standard
@@ -82,5 +92,5 @@ export class Input {
   }
   /** Current input bitmask. */
   read() { return this.enabled ? (this.keys | this.touchDir | this.touchBtn | this.padMask) : 0; }
-  clear() { this.keys = 0; this.touchDir = 0; this.touchBtn = 0; }
+  clear() { this.keys = 0; this.touchDir = 0; this.touchBtn = 0; for (const release of this.releases || []) release(); }
 }

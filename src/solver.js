@@ -145,7 +145,6 @@ export function solve(def, options = {}) {
   const finish = (s, frames) => {
     const r = searchStage(s, (x) => x.won, [items[doorIdx]], opts);
     nodes += r.nodes;
-    if (opts.log) opts.log(`stage door ${r.frames ? 'ok' : 'FAIL'} nodes=${r.nodes} from ${s.p.x >> 8},${s.p.y >> 8}`);
     return r.frames ? frames.concat(r.frames) : null;
   };
 
@@ -163,7 +162,6 @@ export function solve(def, options = {}) {
       if (++stages > opts.maxStages) return null;
       const r = searchStage(s, (x) => x.taken[i] === 1, [items[i]], opts);
       nodes += r.nodes;
-      if (opts.log) opts.log(`stage ${items[i].kind}@${items[i].tx},${items[i].ty} ${r.frames ? 'ok' : 'FAIL'} nodes=${r.nodes}`);
       if (!r.frames) continue;
       const done = collect(r.state, frames.concat(r.frames));
       if (done) return done;

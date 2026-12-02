@@ -16,7 +16,7 @@ const out = (name) => new URL(`../icons/${name}`, import.meta.url);
 writeFileSync(out('icon.svg'), svg(64));
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
-for (const [name, size, pad] of [['icon-192.png', 192, 64], ['icon-512.png', 512, 64], ['maskable-512.png', 512, 112]]) {
+for (const [name, size, pad] of [['180.png', 180, 64], ['icon-192.png', 192, 64], ['icon-512.png', 512, 64], ['maskable-512.png', 512, 112]]) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
   await page.setContent(`<body style="margin:0">${svg(pad).replace('<svg ', `<svg width="${size}" height="${size}" `)}</body>`);
   writeFileSync(out(name), await page.screenshot());

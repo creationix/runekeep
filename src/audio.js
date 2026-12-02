@@ -28,3 +28,8 @@ const SFX = {
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.16, { delay: i * 0.1 })),
 };
 export function playEvents(events) { for (const e of events) SFX[e.type]?.(); }
+/** iOS leaves sound silent after a call or another app until asked; so suspend when hidden and resume on return. */
+export function setAudioVisible(visible) {
+  if (!ctx) return;
+  if (visible) ctx.resume?.().catch(() => {}); else ctx.suspend?.().catch(() => {});
+}

@@ -19,6 +19,10 @@ See README.md for the layout of the code.
 - **Zoom:** pinch zoom is left to the reader on menus and the help page; double-tap and pinch zoom are blocked only on the play area
   and the touch controls, which the owner asked for (accidental zoom while mashing Jump on Android).
 - **Deploying:** push to GitHub `main` (and the working branch) for Pages, and `git push revision main` for revision.
+- **Revision sign-in:** when the agent prints "to sign in, open <link>" with a code, don't just mention it in passing text: ask the
+  owner with a blocking question (the AskUserQuestion tool), such as "Link revision now with code `ABCD-EFGH`?", giving the direct
+  link from the agent's output (it already carries the code: `https://revision.studio/_revision/activate?code=ABCD-EFGH`), with the
+  options "Yes, I've approved it" and "No, not now". (Asked for by the project owner.)
 
 <!-- From https://revision.studio/_revision/AGENTS.md, version a76a7f8c. -->
 ## Live preview

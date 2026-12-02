@@ -373,20 +373,20 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Some Android browsers zoom on double-tap even when the page asks them not to
-// (for example with "force enable zoom" switched on). Swallow the second tap of
-// a quick pair, and pinch gestures, so mashing Jump can never zoom the page.
+// The browser never zooms, as a native app never does (AGENTS.md, "Zoom"). The viewport and
+// touch-action cover most browsers; Safari on iOS and Android's "force enable zoom" ignore them,
+// so also swallow pinch gestures and the second tap of a quick pair that isn't on a menu control
+// (menu buttons rely on the click that follows a tap; the playfield and pads use pointer events).
+const noZoom = (e) => e.preventDefault(), active = { passive: false };
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
-  const now = Date.now();
-  // Only where taps are handled by pointer events (playfield and touch controls);
-  // menu buttons rely on the click that follows a tap, so they are left alone.
-  if (now - lastTouchEnd < 400 && e.target.closest?.('#stage, #touch')) e.preventDefault();
+  const now = Date.now(), t = e.target;
+  if (now - lastTouchEnd < 400 && (t.closest?.('#stage, #touch') || !t.closest?.('button, a, input, select, textarea, label'))) e.preventDefault();
   lastTouchEnd = now;
-}, { passive: false });
-document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-document.addEventListener('dblclick', (e) => e.preventDefault());
-for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, (e) => { if (app.dataset.screen === 'game') e.preventDefault(); });
+}, active);
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale ?? 1) !== 1) e.preventDefault(); }, active);
+document.addEventListener('dblclick', noZoom);
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, noZoom, active);
 
 // ---- boot ------------------------------------------------------------------
 (function menuArt() {

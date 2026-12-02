@@ -22,7 +22,8 @@ export const ready = (async () => {
     } else {
       await sw.register('sw.js');
     }
-    await sw.ready;
+    // On revision, offlineReady resolves once the whole version is on the device.
+    await (updates?.offlineReady ?? sw.ready);
     return true;
   } catch {
     return false;

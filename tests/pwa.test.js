@@ -5,8 +5,6 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
-const sw = read('sw.js');
-const assets = [...sw.matchAll(/^\s+'([^']+)',$/gm)].map((m) => m[1]);
 
 test('manifest has what browsers require for installation', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
@@ -34,22 +32,13 @@ test('index.html wires up the manifest, viewport and app module', () => {
   assert.doesNotMatch(read('style.css'), /url\(|@import/, 'no external resources in the stylesheet');
 });
 
-test('service worker precaches every shipped file', () => {
-  const shipped = ['index.html', 'style.css', 'manifest.webmanifest',
-    ...readdirSync(new URL('src/', root)).map((f) => `src/${f}`),
-    ...readdirSync(new URL('icons/', root)).map((f) => `icons/${f}`)];
-  for (const f of shipped) assert.ok(assets.includes(f), `${f} is missing from ASSETS in sw.js`);
-  for (const a of assets) if (a !== './') assert.ok(existsSync(new URL(a, root)), `sw.js lists ${a}, which does not exist`);
-  assert.ok(assets.includes('./'));
-});
-
-test('every module import resolves to a precached file, and nothing is fetched from the network', () => {
+test('every module import is a local file, and nothing is fetched from the network', () => {
   for (const f of readdirSync(new URL('src/', root))) {
     const src = read(`src/${f}`);
     for (const m of src.matchAll(/(?:from|import\()\s*'([^']+)'|new URL\('([^']+)'/g)) {
       const spec = m[1] || m[2];
       assert.ok(spec.startsWith('./'), `${f} imports "${spec}" - only local modules are allowed`);
-      assert.ok(assets.includes(`src/${spec.slice(2)}`), `${f} imports ${spec}, which is not precached`);
+      assert.ok(existsSync(new URL(`src/${spec.slice(2).split('?')[0]}`, root)), `${f} imports ${spec}, which does not exist`);
     }
     assert.doesNotMatch(src, /https?:\/\/(?!x\b)/, `${f} must not reference remote URLs`);
   }

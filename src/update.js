@@ -1,29 +1,23 @@
-// Offline support and updates, wherever the game is served from.
+// Offline support and updates, from revision (revision.studio).
 //
-// On revision (revision.studio) the page is given `window.appUpdate`
-// and revision's own service worker keeps one whole version of the app on the
-// device. Anywhere else, such as GitHub Pages or `npm start`, the project's
-// own sw.js does the same job. The page never reloads by itself
+// Revision gives the page `window.appUpdate`, and its service worker keeps one
+// whole version of the app on the device. Served anywhere else, such as by
+// `npm start`, the game still plays, only not offline. The page never reloads by itself
 // (<meta name="app-update" content="manual">): a new version is taken at a
 // natural pause, or when the player asks for it, and a level in progress is
 // handed across the reload so nothing is lost.
 const updates = window.appUpdate;
-export const onRevision = !!updates;
 
 const OLD_CACHE_PREFIX = 'runekeep-';
 export const ready = (async () => {
   const sw = navigator.serviceWorker;
-  if (!sw || !location.protocol.startsWith('http')) return false;
+  if (!sw || !updates) return false;
   try {
-    if (onRevision) {
-      await sw.register('/_revision/sw.js?skip=tests/,tools/', { scope: '/' });
-      // Revision's worker replaces ours; drop the caches ours left behind, once.
-      for (const name of await caches.keys()) if (name.startsWith(OLD_CACHE_PREFIX)) await caches.delete(name);
-    } else {
-      await sw.register('sw.js');
-    }
-    // On revision, offlineReady resolves once the whole version is on the device.
-    await (updates?.offlineReady ?? sw.ready);
+    await sw.register('/_revision/sw.js?skip=tests/,tools/', { scope: '/' });
+    // Revision's worker replaced the project's own; drop the caches that one left behind.
+    for (const name of await caches.keys()) if (name.startsWith(OLD_CACHE_PREFIX)) await caches.delete(name);
+    // offlineReady resolves once the whole version is on the device.
+    await updates.offlineReady;
     return true;
   } catch {
     return false;
@@ -38,7 +32,7 @@ export function setBusy(check) { busy = check; }
 const before = [];
 export function beforeReload(task) { before.push(task); }
 
-/** A newer version is ready to switch to (revision only; elsewhere new files arrive on the next visit). */
+/** A newer version is ready to switch to. */
 export const updateWaiting = () => !!updates?.waiting;
 
 /** Reloads to the new version now, if there is one. */

@@ -11,16 +11,16 @@ See README.md for the layout of the code.
 - **Levels must be proven winnable.** After changing `src/levels.js`, run `npm run solve` and `npm test`. Stored solutions must win
   without losing a heart.
 - **Tests:** `npm test` (budget, physics, levels, PWA) on every change; `npm run test:e2e` (headless Chromium) for anything in the UI.
-- **Two hosts.** The game is served by revision (below) and by GitHub Pages from `main` (`creationix.github.io/runekeep`).
-  `src/update.js` registers revision's service worker when `window.appUpdate` exists and the project's own `sw.js` otherwise, so
-  keep `sw.js`'s precache list current (a test checks it) and keep every path relative so the GitHub Pages subpath works.
+- **One host: revision.** GitHub Pages was dropped and switched off (the owner's choice); there is no project `sw.js`.
+  `src/update.js` registers revision's service worker when `window.appUpdate` exists; served elsewhere (`npm start`) the game
+  plays, only not offline.
 - **Updates never interrupt play.** A level in progress, a pause, an open dialog or the editor all count as busy; a new version is taken
   at a menu, or by "Update now", which hands the level's input recording across the reload and replays it.
 - **Zoom: like a native app.** Runekeep is a game, so the browser never zooms it, menus and help included (the owner's choice, replacing
   an earlier rule that kept menus zoomable): the viewport has `minimum-scale=1, maximum-scale=1, user-scalable=no`, `html` has
   `touch-action: pan-x pan-y` and the play area `none`, and `src/main.js` swallows Safari's gesture events, pinch `touchmove`s and a
   second quick `touchend` off menu controls. Reading text is 16px or more. See https://revision.studio/usage/phone.md.
-- **Deploying:** push to GitHub `main` (and the working branch) for Pages, and `git push revision main` for revision.
+- **Deploying:** `git push revision main`; also push GitHub `main` and the working branch, which is where the code lives and CI runs.
 - **Revision sign-in:** when the agent prints "to sign in, open <link>" with a code, don't just mention it in passing text: ask the
   owner with a blocking question (the AskUserQuestion tool), such as "Link revision now with code `ABCD-EFGH`?", giving the direct
   link from the agent's output (it already carries the code: `https://revision.studio/_revision/activate?code=ABCD-EFGH`), with the

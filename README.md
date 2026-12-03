@@ -13,8 +13,8 @@ that runs on phones and desktops and installs as an offline app.
 npm start          # serves the folder at http://127.0.0.1:8080
 ```
 
-Or host the repository root on any static host. For GitHub Pages choose
-**Settings → Pages → Deploy from a branch** with the `/ (root)` folder; there is nothing to build.
+It is published on [revision](https://revision.studio) at https://runekeep.revision.site/,
+which also makes it work offline. Served any other way it plays, only not offline.
 
 | | Keyboard | Touch |
 |---|---|---|
@@ -40,7 +40,7 @@ Undo or Ctrl+Z), have the solver prove they can be won, and share them as a link
 | `src/render.js`, `src/sprites.js` | Canvas renderer; all art is generated from pixel maps at load time. |
 | `src/editor.js`, `src/solver-worker.js` | Level editor and its background "verify winnable" check. |
 | `src/main.js`, `src/input.js`, `src/audio.js`, `src/store.js` | App shell, input, chip-style sound, saved progress. |
-| `sw.js`, `manifest.webmanifest` | Offline cache and install metadata. |
+| `src/update.js`, `manifest.webmanifest` | Offline play and updates through revision's service worker; install metadata. |
 
 ## Testing
 
@@ -56,10 +56,9 @@ npm run test:e2e   # the real app in headless Chromium (needs Playwright)
   frame by frame (win, and win with every gem), and the solver must rediscover
   a route from scratch. Solutions are pinned to a hash of the level, so an
   edited level fails the suite until it has been re-proven.
-- **PWA** - manifest and icon sanity, and that the service worker precaches
-  every shipped file with no external requests.
+- **PWA** - manifest and icon sanity, and no external requests.
 - **Browser** - keyboard and touch play, phone portrait and landscape layout,
-  the editor and solver, share links, and a full offline reload.
+  the editor and solver, share links, and updates.
 
 ### Changing or adding a level
 
@@ -67,8 +66,5 @@ npm run test:e2e   # the real app in headless Chromium (needs Playwright)
 2. `npm run solve` - re-solves changed levels and rewrites `src/solutions.js`.
    It exits non-zero if a level cannot be won.
 3. `npm test`.
-
-After changing files that ship to the browser, bump `CACHE` in `sw.js` if you
-add or remove files (a test will tell you if the precache list is stale).
 
 `npm run icons` regenerates the app icons from the wizard sprite.

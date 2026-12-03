@@ -220,7 +220,7 @@ export function sprites() {
 
 /** Pre-renders everything in a level that never changes into one bitmap. */
 export function buildStatic(level) {
-  const W = 24, H = 15, th = THEMES[level.theme % THEMES.length], S = sprites();
+  const W = level.w, H = level.h, th = THEMES[level.theme % THEMES.length], S = sprites();
   const [c, g] = mk(W * 16, H * 16);
   const t = (x, y) => (x < 0 || x >= W || y < 0 || y >= H ? 1 : level.tiles[y * W + x]);
   const grad = g.createLinearGradient(0, 0, 0, H * 16);
@@ -232,7 +232,7 @@ export function buildStatic(level) {
   g.globalAlpha = 0.16; g.fillStyle = th.mid;
   for (let y = 0; y < H * 2; y++) for (let x = -1; x < W; x++) if (rnd() < 0.5) g.fillRect(x * 16 + (y % 2) * 8 + 1, y * 8 + 1, 14, 6);
   g.globalAlpha = 1;
-  for (let n = 0; n < 3; n++) {
+  for (let n = 0; n < Math.round(W * H / 120); n++) {
     const wx = 2 + Math.floor(rnd() * (W - 5)), wy = 1 + Math.floor(rnd() * (H - 6));
     let clear = true;
     for (let y = wy; y < wy + 3; y++) for (let x = wx; x < wx + 2; x++) if (t(x, y) !== 0) clear = false;

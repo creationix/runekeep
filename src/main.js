@@ -1,5 +1,5 @@
 // App shell: screens, the 60 Hz game loop, HUD, dialogs, PWA plumbing.
-import { parseLevel, createState, step, validateLevel, decodeInputs, SPELLS, IN } from './sim.js';
+import { parseLevel, createState, step, validateLevel, decodeInputs, encodeInputs, SPELLS, IN, W, H } from './sim.js';
 import { LEVELS } from './levels.js';
 import { SOLUTIONS } from './solutions.js';
 import { Renderer } from './render.js';
@@ -8,8 +8,7 @@ import { Editor, blankLevel, THEMES } from './editor.js';
 import { store, encodeLevel, decodeLevel } from './store.js';
 import { playEvents, unlockAudio, setMuted, setAudioVisible } from './audio.js';
 import { ready as offlineReady, setBusy, beforeReload, updateWhenIdle, updateNow, updateWaiting, versionLabel, saveHandover, takeHandover } from './update.js';
-import { encodeInputs } from './sim.js';
-import { sprites } from './sprites.js';
+import { sprites, SPELL_COLORS } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app'), gameEl = $('game');
@@ -22,6 +21,7 @@ let verified = null;      // last solver result for the level open in the editor
 let hud = {};
 
 // ---- screens ---------------------------------------------------------------
+const onScreen = (mode) => app.dataset.screen === 'game' && gameEl.dataset.mode === mode;
 function go(screen) {
   app.dataset.screen = screen;
   input.clear();
@@ -115,6 +115,8 @@ function startLevel(def, source, index = -1, demo = null) {
   restart();
   banner(demo ? '<b>Watching the solution</b>Press any key or tap to take over' : `<b>${esc(def.name)}</b>${esc(def.hint || '')}`, demo ? 0 : 3500);
 }
+/** Stops any solution being watched and starts the level again. */
+function restartFresh() { run.demo = null; banner('', 0); restart(); }
 function restart() {
   run.state = createState(run.level);
   run.deadT = 0; run.winT = 0; acc = 0; hud = {}; run.inputs = [];
@@ -135,7 +137,7 @@ function updateHud() {
   setText('hudSpell', s.spell ? `${SPELLS[s.spell].label}${s.charges > 1 ? ' ×' + s.charges : ''}` : '');
   setText('hudHp', '♥'.repeat(s.hp) + '♡'.repeat(Math.max(0, 3 - s.hp)));
   setText('hudTime', `${Math.floor(s.tick / 60)}s`);
-  $('hudSpell').style.color = s.spell ? { bolt: '#edf171', frost: '#75cec8', feather: '#a9ff9f', ward: '#c46c71' }[s.spell] : '';
+  $('hudSpell').style.color = SPELL_COLORS[s.spell] ?? '';
 }
 const DEATHS = { fall: 'That fall was too far.', pit: 'Lost to the depths.', spikes: 'Spiked.', flame: 'Burned.', ghoul: 'Caught by a ghoul.', bat: 'Bitten by a bat.' };
 
@@ -152,7 +154,7 @@ function tick() {
   }
   let inp;
   if (run.demo) {
-    if (input.read() || run.takeover) { run.demo = null; banner('', 0); restart(); return; }
+    if (input.read() || run.takeover) return restartFresh();
     inp = run.demo[s.tick] ?? 0;
   } else inp = input.read();
   if (!run.demo) run.inputs.push(inp);
@@ -180,11 +182,12 @@ function leaveGame() {
   run.demo = null; banner('', 0);
   if (run.source === 'test') openEditor(run.def); else go('levels');
 }
+function resume() { if (!$('dialog').hidden && $('dlgTitle').textContent === 'Paused') { closeDialog(); run.paused = false; } }
 function pause() {
-  if (app.dataset.screen !== 'game' || gameEl.dataset.mode !== 'play' || !$('dialog').hidden) return;
+  if (!onScreen('play') || !$('dialog').hidden) return;
   run.paused = true;
   const solution = run.source === 'builtin' ? SOLUTIONS[run.def.id]?.win : (verified?.id === run.def.id ? verified.inputs : null);
-  const buttons = [['Resume', () => { run.paused = false; }], ['Restart', () => { run.paused = false; run.demo = null; banner('', 0); restart(); }, '']];
+  const buttons = [['Resume', () => { run.paused = false; }], ['Restart', () => { run.paused = false; restartFresh(); }, '']];
   if (solution) buttons.push(['Watch solution', () => startLevel(run.def, run.source, run.index, decodeInputs(solution)), '']);
   buttons.push([store.settings.muted ? 'Sound: off' : 'Sound: on', () => { store.setSetting('muted', !store.settings.muted); setMuted(store.settings.muted); pause(); }, 'ghost']);
   const t = store.settings.touch;
@@ -201,9 +204,9 @@ $('btnPause').addEventListener('click', pause);
 $('view').addEventListener('pointerdown', () => { if (run.demo) run.takeover = true; });
 addEventListener('keydown', (e) => {
   if (e.target.matches?.('input, textarea, select')) return;
-  if (app.dataset.screen !== 'game' || gameEl.dataset.mode !== 'play') return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if ($('dialog').hidden) pause(); else if ($('dlgTitle').textContent === 'Paused') { closeDialog(); run.paused = false; } }
-  else if (e.code === 'KeyR' && $('dialog').hidden) { run.demo = null; banner('', 0); restart(); }
+  if (!onScreen('play')) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { if ($('dialog').hidden) pause(); else resume(); }
+  else if (e.code === 'KeyR' && $('dialog').hidden) restartFresh();
 });
 document.addEventListener('visibilitychange', () => {
   setAudioVisible(!document.hidden);
@@ -214,7 +217,7 @@ document.addEventListener('visibilitychange', () => {
 // A game keeps the screen on while it is being played.
 let wakeLock = null;
 async function keepAwake() {
-  const playing = app.dataset.screen === 'game' && gameEl.dataset.mode === 'play' && !document.hidden;
+  const playing = onScreen('play') && !document.hidden;
   if (playing && !wakeLock) {
     try { wakeLock = await navigator.wakeLock?.request('screen'); wakeLock?.addEventListener('release', () => { wakeLock = null; }); } catch { wakeLock = null; }
   } else if (!playing && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
@@ -228,6 +231,8 @@ for (const type of ['contextmenu', 'dragstart', 'selectstart']) {
 // ---- editor ----------------------------------------------------------------
 THEMES.forEach((t, i) => $('edTheme').append(new Option(t.name, i)));
 function openEditor(def) {
+  // The editor paints one screen; a larger level can be played but not edited here.
+  if (def.map.length !== H || def.map[0].length !== W) return dialog('Too big to edit', `<p>The editor makes ${W} × ${H} chambers.</p>`, [['OK']]);
   if (!store.custom.includes(def)) store.saveCustom(def);
   run.demo = null; banner('', 0);
   gameEl.dataset.mode = 'edit';
@@ -287,14 +292,13 @@ function focusables() {
   return [...all.filter((el) => !el.dataset.go), ...all.filter((el) => el.dataset.go)];
 }
 function padUi(pad) {
-  if (pad.any && !padSeen) { padSeen = true; applyTouch(); if (app.dataset.screen === 'game') banner('<b>Gamepad connected</b>', 1500); }
-  const playing = app.dataset.screen === 'game' && gameEl.dataset.mode === 'play' && $('dialog').hidden;
+  if (pad.any && !padSeen) padConnected();
+  const playing = onScreen('play') && $('dialog').hidden;
   const hit = (m) => (pad.mask & m) && !(padPrev.mask & m);
   if (pad.start && !padPrev.start) {
-    if (playing) pause();
-    else if (!$('dialog').hidden && $('dlgTitle').textContent === 'Paused') { closeDialog(); run.paused = false; }
+    if (playing) pause(); else resume();
   }
-  if (!playing && !(app.dataset.screen === 'game' && gameEl.dataset.mode === 'edit' && $('dialog').hidden)) {
+  if (!playing && !(onScreen('edit') && $('dialog').hidden)) {
     // Held directions auto-repeat so long lists are quick to cross.
     const dirMask = pad.mask & (IN.L | IN.R | IN.U | IN.D);
     padRepeat = dirMask && dirMask === (padPrev.mask & (IN.L | IN.R | IN.U | IN.D)) ? padRepeat + 1 : 0;
@@ -307,13 +311,14 @@ function padUi(pad) {
     }
     if (hit(IN.JUMP)) { if (at >= 0) list[at].click(); else list[0]?.focus(); }
     if (pad.back && !padPrev.back) {
-      if (!$('dialog').hidden) { if ($('dlgTitle').textContent === 'Paused') { closeDialog(); run.paused = false; } }
+      if (!$('dialog').hidden) resume();
       else $(app.dataset.screen).querySelector('[data-go]')?.click();
     }
   }
   padPrev = pad;
 }
-addEventListener('gamepadconnected', () => { input.padActive = true; padSeen = true; applyTouch(); if (app.dataset.screen === 'game') banner('<b>Gamepad connected</b>', 1500); });
+function padConnected() { padSeen = true; applyTouch(); if (app.dataset.screen === 'game') banner('<b>Gamepad connected</b>', 1500); }
+addEventListener('gamepadconnected', () => { input.padActive = true; padConnected(); });
 addEventListener('gamepaddisconnected', () => { input.padActive = false; padSeen = false; applyTouch(); });
 
 // ---- updates ---------------------------------------------------------------
@@ -321,19 +326,14 @@ addEventListener('gamepaddisconnected', () => { input.padActive = false; padSeen
 // player asks for it sooner, the level and every input so far are handed across
 // the reload and replayed (the simulation is deterministic), so nothing is lost.
 // Paused counts as busy too: the level is still under way. So does reading any dialog.
-const levelUnderway = () => app.dataset.screen === 'game' && gameEl.dataset.mode === 'play' && !!run.state && !run.state.won && !run.state.dead && !run.demo;
-setBusy(() => levelUnderway() || !$('dialog').hidden || (app.dataset.screen === 'game' && gameEl.dataset.mode === 'edit'));
+const levelUnderway = () => onScreen('play') && !!run.state && !run.state.won && !run.state.dead && !run.demo;
+setBusy(() => levelUnderway() || !$('dialog').hidden || onScreen('edit'));
 beforeReload(() => {
-  if (app.dataset.screen !== 'game' || gameEl.dataset.mode !== 'play' || !run.state || run.demo || run.state.won) return;
+  if (!onScreen('play') || !run.state || run.demo || run.state.won) return;
   saveHandover({ def: run.def, source: run.source, index: run.index, deaths: run.deaths, inputs: encodeInputs(run.inputs) });
 });
-function showUpdate() {
-  const waiting = updateWaiting();
-  $('btnUpdate').hidden = !waiting;
-  $('btnHudUpdate').hidden = !waiting;
-}
-$('btnUpdate').addEventListener('click', updateNow);
-$('btnHudUpdate').addEventListener('click', updateNow);
+function showUpdate() { $('btnUpdate').hidden = $('btnHudUpdate').hidden = !updateWaiting(); }
+for (const id of ['btnUpdate', 'btnHudUpdate']) $(id).addEventListener('click', updateNow);
 window.appUpdate?.addEventListener('updatefound', showUpdate);
 function resumeHandover() {
   const h = takeHandover();
@@ -414,4 +414,4 @@ showUpdate();
 resumeHandover();
 
 // Test hook: lets the browser tests drive and inspect the running game.
-window.__runekeep = { run, store, input, startLevel, LEVELS, SOLUTIONS, decodeInputs, editor, openEditor };
+window.__runekeep = { run, store, input, renderer, startLevel, LEVELS, SOLUTIONS, decodeInputs, editor, openEditor };

@@ -20,10 +20,10 @@ for (const [n, def] of LEVELS.entries()) {
       assert.deepEqual(validateLevel(def), []);
       assert.ok(def.name && def.hint, 'has a name and a hint');
       const L = parseLevel(def);
-      const below = L.tiles[(L.start.ty + 1) * W + L.start.tx];
+      const below = L.tiles[(L.start.ty + 1) * L.w + L.start.tx];
       assert.ok([T.STONE, T.LEDGE, T.LADDER].includes(below), 'the wizard starts on solid footing');
       for (const e of L.enemies.filter((e) => e.kind === 'ghoul')) {
-        assert.ok(e.ty + 1 < H && [T.STONE, T.LEDGE, T.LADDER, T.CRUMBLE].includes(L.tiles[(e.ty + 1) * W + e.tx]), 'ghouls start on a floor');
+        assert.ok(e.ty + 1 < L.h && [T.STONE, T.LEDGE, T.LADDER, T.CRUMBLE].includes(L.tiles[(e.ty + 1) * L.w + e.tx]), 'ghouls start on a floor');
       }
     });
 

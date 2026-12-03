@@ -4,7 +4,8 @@
 // produces bit-identical results on every platform. The game, the level
 // solver and the test-suite all drive this exact same code.
 
-export const PX = 16, TILE = 256, W = 24, H = 15;
+// W x H is one screen: the smallest a level can be, and the size the editor makes. Larger levels scroll.
+export const PX = 16, TILE = 256, W = 24, H = 15, MAX_W = 96, MAX_H = 48;
 export const T = { EMPTY: 0, STONE: 1, LEDGE: 2, LADDER: 3, ROPE: 4, SPIKES: 5, CRUMBLE: 6, FLAME: 7 };
 export const IN = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, CAST: 32 };
 
@@ -46,10 +47,12 @@ const climbT = (t) => t === T.LADDER || t === T.ROPE;
 export function validateLevel(def) {
   const errs = [];
   if (!def || !Array.isArray(def.map)) return ['level has no map'];
-  if (def.map.length !== H) errs.push(`map must have ${H} rows, has ${def.map.length}`);
+  const w = String(def.map[0]).length;
+  if (def.map.length < H || def.map.length > MAX_H) errs.push(`map must have ${H} to ${MAX_H} rows, has ${def.map.length}`);
+  if (w < W || w > MAX_W) errs.push(`rows must be ${W} to ${MAX_W} chars, are ${w}`);
   const count = {};
   def.map.forEach((row, y) => {
-    if (typeof row !== 'string' || row.length !== W) errs.push(`row ${y} must be ${W} chars, is ${row?.length}`);
+    if (typeof row !== 'string' || row.length !== w) errs.push(`row ${y} must be ${w} chars like the first, is ${row?.length}`);
     for (const ch of String(row)) {
       if (!LEGAL_CHARS.includes(ch)) errs.push(`row ${y}: illegal character "${ch}"`);
       count[ch] = (count[ch] || 0) + 1;
@@ -64,14 +67,15 @@ export function validateLevel(def) {
 
 /** Parses a level definition into the immutable structure the simulation uses. */
 export function parseLevel(def) {
-  const tiles = new Uint8Array(W * H);
-  const crumbleSlot = new Int16Array(W * H).fill(-1);
+  const w = Math.max(W, ...def.map.map((r) => r.length)), h = Math.max(H, def.map.length);
+  const tiles = new Uint8Array(w * h);
+  const crumbleSlot = new Int16Array(w * h).fill(-1);
   const items = [], enemies = [], teleports = [];
   let start = { tx: 1, ty: 1 }, crumbleCount = 0, hasFlame = false;
-  for (let y = 0; y < H; y++) {
-    const row = (def.map[y] || '').padEnd(W, ' ');
-    for (let x = 0; x < W; x++) {
-      const ch = row[x], i = y * W + x;
+  for (let y = 0; y < h; y++) {
+    const row = (def.map[y] || '').padEnd(w, ' ');
+    for (let x = 0; x < w; x++) {
+      const ch = row[x], i = y * w + x;
       if (ch in TILE_CHARS) {
         tiles[i] = TILE_CHARS[ch];
         if (tiles[i] === T.CRUMBLE) crumbleSlot[i] = crumbleCount++;
@@ -83,7 +87,7 @@ export function parseLevel(def) {
     }
   }
   return {
-    id: def.id || '', name: def.name || 'Untitled', hint: def.hint || '', theme: def.theme | 0,
+    id: def.id || '', name: def.name || 'Untitled', hint: def.hint || '', theme: def.theme | 0, w, h,
     tiles, crumbleSlot, crumbleCount, hasFlame, start, items, enemies, teleports,
     gemCount: items.filter((i) => i.kind === 'gem').length,
   };
@@ -147,9 +151,10 @@ export function stateKey(s) {
 }
 
 export function tileAt(s, tx, ty) {
-  if (tx < 0 || tx >= W || ty < 0) return T.STONE;
-  if (ty >= H) return T.EMPTY;
-  const i = ty * W + tx, t = s.level.tiles[i];
+  const L = s.level;
+  if (tx < 0 || tx >= L.w || ty < 0) return T.STONE;
+  if (ty >= L.h) return T.EMPTY;
+  const i = ty * L.w + tx, t = L.tiles[i];
   if (t === T.CRUMBLE && s.ct[s.level.crumbleSlot[i]] === 255) return T.EMPTY;
   return t;
 }
@@ -365,11 +370,11 @@ function stepPlayer(s, inp, pressed) {
     if (ny < p.peakY) p.peakY = ny;
   }
   p.y = ny;
-  if (p.y > H * TILE) return hurt(s, 'pit', true);
+  if (p.y > L.h * TILE) return hurt(s, 'pit', true);
   // Remember the last place it was safe to stand: solid (not cracked) ground.
   if (p.ground && s.invuln === 0) {
     const row = (p.y + C.PH) >> 8, c = (p.x + C.PW / 2) >> 8;
-    const t = row < H ? s.level.tiles[row * W + c] : T.EMPTY;
+    const t = tileAt(s, c, row);
     if (t === T.STONE || t === T.LEDGE || t === T.LADDER) { s.safeX = p.x; s.safeY = p.y; }
   }
 }
@@ -391,17 +396,17 @@ function stepCrumble(s) {
   if (p.ground) {
     const row = (p.y + C.PH) >> 8;
     for (let tx = p.x >> 8; tx <= (p.x + C.PW - 1) >> 8; tx++) {
-      if (tx < 0 || tx >= W || row < 0 || row >= H) continue;
-      const slot = L.crumbleSlot[row * W + tx];
+      if (tx < 0 || tx >= L.w || row < 0 || row >= L.h) continue;
+      const slot = L.crumbleSlot[row * L.w + tx];
       if (slot >= 0 && s.ct[slot] === 0) { s.ct[slot] = C.CRUMBLE_T; ev(s, 'crack', tx * TILE + 128, row * TILE); }
     }
   }
-  for (let i = 0; i < W * H; i++) {
+  for (let i = 0; i < L.tiles.length; i++) {
     const slot = L.crumbleSlot[i];
     if (slot < 0) continue;
     const t = s.ct[slot];
     if (t > 0 && t < 255) {
-      if (t === 1) { s.ct[slot] = 255; ev(s, 'crumble', (i % W) * TILE + 128, ((i / W) | 0) * TILE + 128); }
+      if (t === 1) { s.ct[slot] = 255; ev(s, 'crumble', (i % L.w) * TILE + 128, ((i / L.w) | 0) * TILE + 128); }
       else s.ct[slot] = t - 1;
     }
   }
@@ -457,7 +462,7 @@ function stepEnemies(s) {
       if (!frozen) {
         const nx = e.kind === 'bat' ? e.x + e.dir * C.BAT_SPEED : e.x;
         const ny = e.kind === 'vbat' ? e.y + e.dir * C.BAT_SPEED : e.y;
-        if (rectSolid(s, nx, ny, w, h) || ny + h > H * TILE) e.dir = -e.dir;
+        if (rectSolid(s, nx, ny, w, h) || ny + h > s.level.h * TILE) e.dir = -e.dir;
         else { e.x = nx; e.y = ny; }
       }
     }
@@ -471,7 +476,7 @@ function stepBolts(s) {
     const b = s.bolts[i];
     b.x += b.dir * C.BOLT_SPEED;
     const cx = b.x + C.BOLT_W / 2, cy = b.y + C.BOLT_H / 2;
-    let gone = cx < 0 || cx >= W * TILE || isSolid(s, cx >> 8, cy >> 8);
+    let gone = cx < 0 || cx >= s.level.w * TILE || isSolid(s, cx >> 8, cy >> 8);
     if (!gone) {
       for (const e of s.enemies) {
         const w = e.kind === 'ghoul' ? C.GW : C.BW, h = e.kind === 'ghoul' ? C.GH : C.BH;

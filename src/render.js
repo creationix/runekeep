@@ -13,7 +13,7 @@ export class Renderer {
     this.level = null; this.staticLayer = null;
     this.particles = [];
     this.shake = 0; this.flash = 0; this.time = 0;
-    this.viewW = VIEW_W; this.follow = false; this.camX = null;
+    this.viewW = VIEW_W; this.follow = false; this.cam = null;
   }
   /**
    * Fits the canvas to its parent. On narrow (portrait) screens in follow mode the
@@ -39,9 +39,9 @@ export class Renderer {
     this.scale = fine;
     this.canvas.width = Math.round(this.viewW * fine); this.canvas.height = Math.round(VIEW_H * fine);
     this.canvas.style.width = `${this.viewW * css}px`; this.canvas.style.height = `${VIEW_H * css}px`;
-    this.camX = null;
+    this.cam = null;
   }
-  setLevel(level) { this.level = level; this.staticLayer = buildStatic(level); this.particles.length = 0; this.shake = 0; this.flash = 0; this.camX = null; }
+  setLevel(level) { this.level = level; this.staticLayer = buildStatic(level); this.particles.length = 0; this.shake = 0; this.flash = 0; this.cam = null; }
 
   burst(x, y, color, n, speed = 1.4, life = 30, gravity = 0.06) {
     for (let i = 0; i < n; i++) {
@@ -82,24 +82,21 @@ export class Renderer {
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     g.imageSmoothingEnabled = false;
     if (this.shake > 0) { g.translate((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5); this.shake--; }
-    // Camera: only scrolls when the view is narrower than the room.
-    const vw = this.viewW;
-    let cam = 0;
-    if (vw < VIEW_W) {
-      const target = Math.max(0, Math.min(VIEW_W - vw, s.p.x / 16 + 5 - vw / 2));
-      this.camX = this.camX == null ? target : this.camX + (target - this.camX) * 0.14;
-      cam = Math.round(this.camX * this.scale) / this.scale;
-    }
-    g.translate(-cam, 0);
+    // Camera: follows the wizard through a level larger than the view, and stays put in one that fits.
+    const vw = this.viewW, fit = (v, room, view) => Math.max(0, Math.min(room - view, v - view / 2));
+    const target = [fit(s.p.x / 16 + 5, L.w * 16, vw), fit(s.p.y / 16 + 7, L.h * 16, VIEW_H)];
+    this.cam = this.cam ? this.cam.map((c, i) => c + (target[i] - c) * 0.14) : target;
+    const [cx, cy] = this.cam.map((c) => Math.round(c * this.scale) / this.scale);
+    g.translate(-cx, -cy);
     g.drawImage(this.staticLayer, 0, 0);
     const lights = [];
 
     // Dynamic tiles.
     const flame = flameOn(s), warn = !flame && (s.tick % C.FLAME_PERIOD) > C.FLAME_PERIOD - 24;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const raw = L.tiles[y * W + x];
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      const raw = L.tiles[y * L.w + x];
       if (raw === T.CRUMBLE) {
-        const ct = s.ct[L.crumbleSlot[y * W + x]];
+        const ct = s.ct[L.crumbleSlot[y * L.w + x]];
         if (ct === 255) continue;
         const j = ct > 0 ? ((t >> 1) % 2) * 2 - 1 : 0;
         g.drawImage(S.crumble, x * 16 + j, y * 16 + (ct > 0 ? 1 : 0));
@@ -148,7 +145,7 @@ export class Renderer {
       else if (!p.ground) f = 1;
       else if (p.vx) f = 1 + ((s.tick >> 3) & 1);
       if (s.feather > 0 && !p.ground && t % 3 === 0) this.particles.push({ x: px + 5, y: py + 14, vx: (Math.random() - 0.5) * 0.4, vy: -0.2, life: 22, max: 22, color: '#a9ff9f', gravity: 0 });
-      g.drawImage(S.wizard[f][p.face > 0 ? 'r' : 'l'], px - 3 + (p.face > 0 ? 0 : 0), py - 2);
+      g.drawImage(S.wizard[f][p.face > 0 ? 'r' : 'l'], px - 3, py - 2);
       lights.push([px + 5, py + 6, 30, 'rgba(160,170,255,0.25)']);
       if (s.ward > 0 && (s.ward > 60 || (t >> 2) % 2)) {
         g.strokeStyle = SPELL_COLORS.ward; g.lineWidth = 1; g.globalAlpha = 0.9;

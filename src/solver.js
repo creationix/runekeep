@@ -1,7 +1,7 @@
 // Automatic level solver. Searches the *real* simulation (not an abstraction of
 // it) with weighted A*, so any solution it finds is a frame-exact input
 // recording that can be replayed in the game and in the test-suite.
-import { parseLevel, createState, cloneState, step, encodeInputs, IN, T, C, W, H, TILE } from './sim.js';
+import { parseLevel, createState, cloneState, step, encodeInputs, IN, T, C, TILE } from './sim.js';
 
 const ACTIONS = [IN.R, IN.L, IN.JUMP | IN.R, IN.JUMP | IN.L, IN.U, IN.D, IN.JUMP, 0, IN.CAST, IN.CAST | IN.R, IN.CAST | IN.L];
 
@@ -26,7 +26,7 @@ class Heap {
 
 /** Rough "how many tiles of travel to the goal" map that respects gravity, ladders and portals. */
 export function distanceMap(level, targets) {
-  const t = level.tiles, N = W * H;
+  const t = level.tiles, W = level.w, H = level.h, N = W * H;
   const solid = (x, y) => x < 0 || x >= W || y < 0 || (y < H && (t[y * W + x] === T.STONE || t[y * W + x] === T.CRUMBLE));
   const climb = (x, y) => y >= 0 && y < H && x >= 0 && x < W && (t[y * W + x] === T.LADDER || t[y * W + x] === T.ROPE);
   const support = (x, y) => y + 1 >= H ? false : solid(x, y + 1) || t[(y + 1) * W + x] === T.LEDGE || t[(y + 1) * W + x] === T.LADDER;
@@ -54,7 +54,7 @@ export function distanceMap(level, targets) {
 // timing only count while they are close enough to matter: otherwise every
 // far-away patrol phase would make each position look like a brand new state.
 function hashState(s) {
-  const p = s.p, L = s.level;
+  const p = s.p, L = s.level, W = L.w, H = L.h;
   let k = `${p.x >> 5},${p.y >> 5},${p.vy >> 3},${p.climb ? 1 : 0}${p.ground ? 1 : 0}${p.jmp ? 1 : 0}${s.hasKey ? 1 : 0},${s.taken.join('')},${s.spell}${s.charges},${(s.frost + 15) >> 4},${(s.ward + 15) >> 4},${(s.feather + 15) >> 4}`;
   for (const e of s.enemies) {
     if (!e.alive) k += ';x';
@@ -88,7 +88,7 @@ const PORTFOLIO = [{ macro: 4, weight: 2 }, { macro: 6, weight: 4 }, { macro: 3,
 
 function searchOnce(start, goal, targets, opts) {
   const { macro, weight, maxNodes } = opts;
-  const dist = distanceMap(start.level, targets);
+  const dist = distanceMap(start.level, targets), W = start.level.w, H = start.level.h;
   const perTile = TILE / (C.WALK * macro);
   const h = (s) => {
     const tx = Math.min(W - 1, Math.max(0, (s.p.x + C.PW / 2) >> 8)), ty = Math.min(H - 1, Math.max(0, (s.p.y + C.PH / 2) >> 8));
@@ -136,7 +136,7 @@ function searchOnce(start, goal, targets, opts) {
  */
 export function solve(def, options = {}) {
   const opts = { maxNodes: 120000, perfect: false, maxStages: 40, ...options };
-  const level = parseLevel(def);
+  const level = parseLevel(def), W = level.w, H = level.h;
   const items = level.items;
   const keyIdx = items.findIndex((i) => i.kind === 'key'), doorIdx = items.findIndex((i) => i.kind === 'door');
   if (keyIdx < 0 || doorIdx < 0) return { ok: false, reason: 'level needs a key and a door', nodes: 0 };

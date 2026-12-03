@@ -1,6 +1,6 @@
 # Runekeep
 
-An original single-screen wizard puzzle platformer in the tradition of 1980s
+An original wizard puzzle platformer in the tradition of 1980s
 home-computer games: ladders, ropes, keys, treasure and spell scrolls, drawn in
 a 16-colour 8-bit palette and lit with modern glows and particles.
 
@@ -23,8 +23,9 @@ Or host the repository root on any static host. For GitHub Pages choose
 | Cast spell | X, Shift, Enter | Spell |
 | Pause / restart | Esc / R | Pause button |
 
-Gamepads work too (d-pad or stick to move, A to jump, X to cast, Start to pause; they also drive the menus). Take the key, reach the door; gems are optional. Ten
-chambers are built in, and the **level editor** lets you paint your own, have
+Gamepads work too (d-pad or stick to move, A to jump, X to cast, Start to pause; they also drive the menus). Take the key, reach the door; gems are optional. Fifteen
+levels are built in: ten single-screen chambers, then five larger levels that scroll with
+the wizard. The **level editor** lets you paint your own chambers, have
 the solver prove they can be won, and share them as a link.
 
 ## How it is put together
@@ -32,7 +33,7 @@ the solver prove they can be won, and share them as a link.
 | File | Role |
 |---|---|
 | `src/sim.js` | The whole game simulation. Pure, DOM-free, integer maths, fixed 60 Hz step - identical results everywhere. |
-| `src/levels.js` | Built-in levels as ASCII maps (legend at the top of the file). |
+| `src/levels.js` | Built-in levels as ASCII maps (legend at the top of the file); a map from 24 x 15 up to 96 x 48 tiles. |
 | `src/solver.js` | A* search over the real simulation; produces frame-exact winning input recordings. |
 | `src/solutions.js` | Generated: a verified winning run and a collect-everything run for each level. |
 | `src/render.js`, `src/sprites.js` | Canvas renderer; all art is generated from pixel maps at load time. |

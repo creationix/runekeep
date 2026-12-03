@@ -27,7 +27,7 @@ test('desktop: menu, level select and keyboard play', async () => {
   const { ctx, page, errors } = await open();
   await page.click('#btnPlay');
   const cards = page.locator('#levelGrid .card');
-  assert.equal(await cards.count(), 10);
+  assert.equal(await cards.count(), 15);
   assert.equal(await cards.nth(0).isDisabled(), false);
   assert.equal(await cards.nth(1).isDisabled(), true, 'later levels start locked');
   await cards.nth(0).click();
@@ -46,6 +46,20 @@ test('desktop: menu, level select and keyboard play', async () => {
   assert.equal(await page.locator('#dlgTitle').textContent(), 'Paused');
   const t = (await player(page)).tick; await page.waitForTimeout(200);
   assert.equal((await player(page)).tick, t, 'the world is frozen while paused');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a level larger than the screen scrolls with the wizard, both ways', async () => {
+  const { ctx, page, errors } = await open();
+  // The Spire is 40 tiles tall: its stored solution climbs to the top and falls back down the shaft.
+  await page.evaluate(() => { const r = window.__runekeep; r.startLevel(r.LEVELS.find((l) => l.id === 'spire'), 'builtin', -1, r.decodeInputs(r.SOLUTIONS.spire.win)); });
+  const cam = () => page.evaluate(() => window.__runekeep.renderer.cam.slice());
+  await page.waitForFunction(() => window.__runekeep.run.state?.tick > 5);
+  const bottom = await cam();
+  assert.ok(bottom[1] > 300, `starts looking at the bottom of the tower (${bottom[1]})`);
+  await page.waitForFunction(() => window.__runekeep.run.state.hasKey, null, { timeout: 60000 });
+  assert.ok((await cam())[1] < 40, 'has followed the wizard to the top');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

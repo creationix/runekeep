@@ -13,12 +13,12 @@ export class Renderer {
     this.level = null; this.staticLayer = null;
     this.particles = [];
     this.shake = 0; this.flash = 0; this.time = 0;
-    this.viewW = VIEW_W; this.follow = false; this.cam = null;
+    this.viewW = VIEW_W; this.viewH = VIEW_H; this.mode = ''; this.cam = null;
   }
   /**
-   * Fits the canvas to its parent. On narrow (portrait) screens in follow mode the
-   * view zooms in to the full level height and scrolls sideways with the wizard,
-   * so tiles stay big enough to see instead of shrinking the whole room to fit.
+   * Fits the canvas to its parent. On narrow (portrait) screens in play the view
+   * zooms in to the full screen height and scrolls sideways with the wizard, so
+   * tiles stay big enough to see. The editor's canvas fills the whole stage.
    */
   resize() {
     const parent = this.canvas.parentElement;
@@ -26,7 +26,7 @@ export class Renderer {
     if (!availW || !availH) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     let css = Math.min(availW / VIEW_W, availH / VIEW_H);
-    if (this.follow) {
+    if (this.mode === 'play') {
       const zoomed = Math.min(availH / VIEW_H, availW / (MIN_VISIBLE_TILES * 16));
       if (zoomed > css * 1.2) css = zoomed;
     }
@@ -35,10 +35,12 @@ export class Renderer {
     let fine = css * dpr;
     if (dpr < 2 && fine >= 2) fine = Math.floor(fine);
     css = fine / dpr;
-    this.viewW = Math.min(VIEW_W, Math.floor(availW / css));
+    const fill = this.mode === 'edit';
+    this.viewW = fill ? Math.floor(availW / css) : Math.min(VIEW_W, Math.floor(availW / css));
+    this.viewH = fill ? Math.floor(availH / css) : VIEW_H;
     this.scale = fine;
-    this.canvas.width = Math.round(this.viewW * fine); this.canvas.height = Math.round(VIEW_H * fine);
-    this.canvas.style.width = `${this.viewW * css}px`; this.canvas.style.height = `${VIEW_H * css}px`;
+    this.canvas.width = Math.round(this.viewW * fine); this.canvas.height = Math.round(this.viewH * fine);
+    this.canvas.style.width = `${this.viewW * css}px`; this.canvas.style.height = `${this.viewH * css}px`;
     this.cam = null;
   }
   setLevel(level) { this.level = level; this.staticLayer = buildStatic(level); this.particles.length = 0; this.shake = 0; this.flash = 0; this.cam = null; }
@@ -79,14 +81,17 @@ export class Renderer {
   draw(s, opts = {}) {
     const g = this.g, S = sprites(), L = s.level, t = ++this.time;
     if (L !== this.level) this.setLevel(L);
+    const vw = this.viewW, vh = this.viewH, k = this.scale * (opts.zoom ?? 1);
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    g.fillStyle = PAL[0]; g.fillRect(0, 0, vw, vh);
+    g.setTransform(k, 0, 0, k, 0, 0);
     g.imageSmoothingEnabled = false;
     if (this.shake > 0) { g.translate((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5); this.shake--; }
-    // Camera: follows the wizard through a level larger than the view, and stays put in one that fits.
-    const vw = this.viewW, fit = (v, room, view) => Math.max(0, Math.min(room - view, v - view / 2));
-    const target = [fit(s.p.x / 16 + 5, L.w * 16, vw), fit(s.p.y / 16 + 7, L.h * 16, VIEW_H)];
-    this.cam = this.cam ? this.cam.map((c, i) => c + (target[i] - c) * 0.14) : target;
-    const [cx, cy] = this.cam.map((c) => Math.round(c * this.scale) / this.scale);
+    // Camera: the editor places it; in play it follows the wizard through a level larger than the view.
+    const fit = (v, room, view) => Math.max(0, Math.min(room - view, v - view / 2));
+    const target = [fit(s.p.x / 16 + 5, L.w * 16, vw), fit(s.p.y / 16 + 7, L.h * 16, vh)];
+    this.cam = opts.cam ?? (this.cam ? this.cam.map((c, i) => c + (target[i] - c) * 0.14) : target);
+    const [cx, cy] = this.cam.map((c) => Math.round(c * k) / k);
     g.translate(-cx, -cy);
     g.drawImage(this.staticLayer, 0, 0);
     const lights = [];
@@ -173,22 +178,20 @@ export class Renderer {
     g.globalCompositeOperation = 'lighter';
     for (const [x, y, r, c, a] of lights) this.glow(x, y, r, c, a ?? 1);
     g.globalCompositeOperation = 'source-over';
-    g.setTransform(this.scale, 0, 0, this.scale, 0, 0);     // screen space from here on
-    if (frozen) { g.fillStyle = `rgba(117,206,200,${thaw ? 0.05 : 0.12})`; g.fillRect(0, 0, vw, VIEW_H); }
-    const vr = Math.max(vw, VIEW_H);
-    const v = g.createRadialGradient(vw / 2, VIEW_H / 2, vr * 0.3, vw / 2, VIEW_H / 2, vr * 0.75);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
-    g.fillStyle = v; g.fillRect(0, 0, vw, VIEW_H);
-    if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash * 0.03})`; g.fillRect(0, 0, vw, VIEW_H); this.flash--; }
-
     if (opts.grid) {
-      g.fillStyle = 'rgba(255,255,255,0.10)';
-      for (let x = 1; x < W; x++) g.fillRect(x * 16, 0, 1 / this.scale, VIEW_H);
-      for (let y = 1; y < H; y++) g.fillRect(0, y * 16, VIEW_W, 1 / this.scale);
-      // Start marker.
-      g.strokeStyle = PAL[13]; g.lineWidth = 1 / this.scale * 2;
+      g.fillStyle = `rgba(255,255,255,${Math.min(0.1, (opts.zoom - 0.3) / 3)})`;      // fades out as the view zooms out
+      for (let x = 1; x < L.w; x++) g.fillRect(x * 16, 0, 1 / k, L.h * 16);
+      for (let y = 1; y < L.h; y++) g.fillRect(0, y * 16, L.w * 16, 1 / k);
+      g.strokeStyle = PAL[13]; g.lineWidth = 2 / k;      // start marker
       g.strokeRect(L.start.tx * 16 + 1, L.start.ty * 16 + 1, 14, 14);
       if (opts.cursor) { g.strokeStyle = '#fff'; g.strokeRect(opts.cursor.tx * 16 + 0.5, opts.cursor.ty * 16 + 0.5, 15, 15); }
     }
+    g.setTransform(this.scale, 0, 0, this.scale, 0, 0);     // screen space from here on
+    if (frozen) { g.fillStyle = `rgba(117,206,200,${thaw ? 0.05 : 0.12})`; g.fillRect(0, 0, vw, vh); }
+    const vr = Math.max(vw, vh);
+    const v = g.createRadialGradient(vw / 2, vh / 2, vr * 0.3, vw / 2, vh / 2, vr * 0.75);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = v; g.fillRect(0, 0, vw, vh);
+    if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash * 0.03})`; g.fillRect(0, 0, vw, vh); this.flash--; }
   }
 }

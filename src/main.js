@@ -1,20 +1,20 @@
 // App shell: screens, the 60 Hz game loop, HUD, dialogs, PWA plumbing.
-import { parseLevel, createState, step, validateLevel, decodeInputs, encodeInputs, SPELLS, IN, W, H } from './sim.js';
+import { parseLevel, createState, step, validateLevel, decodeInputs, encodeInputs, SPELLS, IN } from './sim.js';
 import { LEVELS } from './levels.js';
 import { SOLUTIONS } from './solutions.js';
 import { Renderer } from './render.js';
 import { Input } from './input.js';
-import { Editor, blankLevel, THEMES } from './editor.js';
+import { Editor, blankLevel } from './editor.js';
 import { store, encodeLevel, decodeLevel } from './store.js';
 import { playEvents, unlockAudio, setMuted, setAudioVisible } from './audio.js';
 import { ready as offlineReady, setBusy, beforeReload, updateWhenIdle, updateNow, updateWaiting, versionLabel, saveHandover, takeHandover } from './update.js';
-import { sprites, SPELL_COLORS } from './sprites.js';
+import { sprites, SPELL_COLORS, THEMES } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app'), gameEl = $('game');
 const renderer = new Renderer($('view'));
 const input = new Input({ pad: $('pad'), jump: $('btnJump'), cast: $('btnCast') });
-const editor = new Editor({ renderer, canvas: $('view'), palette: $('palette'), onChange: () => { store.saveCustom(editor.def); $('edStatus').textContent = ''; verified = null; } });
+const editor = new Editor({ renderer, canvas: $('view'), palette: $('palette'), onChange: () => { store.saveCustom(editor.def); $('edStatus').textContent = ''; verified = null; showSize(); } });
 
 const run = { def: null, level: null, state: null, source: 'builtin', index: -1, deaths: 0, deadT: 0, winT: 0, paused: false, demo: null, takeover: false, inputs: [] };
 let verified = null;      // last solver result for the level open in the editor
@@ -27,7 +27,7 @@ function go(screen) {
   input.clear();
   if (screen === 'levels') buildLevelSelect();
   keepAwake();
-  if (screen === 'game') { renderer.follow = gameEl.dataset.mode === 'play'; renderer.resize(); requestAnimationFrame(() => renderer.resize()); }
+  if (screen === 'game') { renderer.mode = gameEl.dataset.mode; renderer.resize(); }
 }
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
 
@@ -37,15 +37,14 @@ function applyTouch() {
   const on = mode === 'on' || (mode === 'auto' && (matchMedia('(pointer: coarse)').matches || input.usedTouch) && !input.padActive);
   app.classList.toggle('touch', on);
   app.classList.toggle('padnav', input.padActive);
-  renderer.follow = gameEl.dataset.mode === 'play';
+  renderer.mode = gameEl.dataset.mode;
   renderer.resize();
 }
 // Sound starts on the first touch; older iOS counts only some of these events.
 for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, unlockAudio, true);
 addEventListener('pointerdown', (e) => { unlockAudio(); if (e.pointerType === 'touch' && !app.classList.contains('touch') && store.settings.touch === 'auto') { input.usedTouch = true; input.padActive = false; applyTouch(); } }, true);
 addEventListener('keydown', unlockAudio, true);
-addEventListener('resize', () => renderer.resize());
-addEventListener('orientationchange', () => setTimeout(() => renderer.resize(), 200));
+new ResizeObserver(() => renderer.resize()).observe($('stage'));
 setMuted(store.settings.muted);
 
 // ---- dialogs ---------------------------------------------------------------
@@ -230,17 +229,26 @@ for (const type of ['contextmenu', 'dragstart', 'selectstart']) {
 
 // ---- editor ----------------------------------------------------------------
 THEMES.forEach((t, i) => $('edTheme').append(new Option(t.name, i)));
+const SIZES = { edW: [24, 32, 40, 48, 64, 80, 96], edH: [15, 20, 24, 32, 40, 48] };
+function showSize() {
+  const m = editor.def.map;
+  for (const [id, n] of [['edW', m[0].length], ['edH', m.length]]) {
+    $(id).replaceChildren(...[...new Set([...SIZES[id], n])].sort((a, b) => a - b).map((v) => new Option(v)));
+    $(id).value = n;
+  }
+}
+for (const id in SIZES) $(id).addEventListener('change', () => editor.resize($('edW').value | 0, $('edH').value | 0));
+$('edUndo').addEventListener('click', () => editor.undo());
 function openEditor(def) {
-  // The editor paints one screen; a larger level can be played but not edited here.
-  if (def.map.length !== H || def.map[0].length !== W) return dialog('Too big to edit', `<p>The editor makes ${W} × ${H} chambers.</p>`, [['OK']]);
   if (!store.custom.includes(def)) store.saveCustom(def);
   run.demo = null; banner('', 0);
   gameEl.dataset.mode = 'edit';
   editor.active = true;
   $('edName').value = def.name; $('edTheme').value = def.theme;
-  $('edStatus').textContent = 'Tap the grid to paint. Right-click or the Erase tool removes.';
+  $('edStatus').textContent = 'Tap the grid to paint; right-click erases. Two fingers, the wheel or arrow keys move the view; pinch or Ctrl+wheel zooms.';
   go('game');
   editor.open(def);
+  showSize();
 }
 $('edBack').addEventListener('click', () => { editor.active = false; go('levels'); });
 $('edName').addEventListener('input', (e) => { editor.def.name = e.target.value || 'Untitled'; store.saveCustom(editor.def); });

@@ -21,6 +21,14 @@ async function open(options = {}) {
   await page.waitForFunction(() => window.__runekeep);
   return { ctx, page, errors };
 }
+// The screen position of a tile's centre in the editor, wherever its view is panned and zoomed.
+async function cellAt(page, tx, ty) {
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  return page.evaluate(([tx, ty]) => {
+    const { editor: e, renderer: R } = window.__runekeep, r = document.getElementById('view').getBoundingClientRect();
+    return [r.left + ((tx + 0.5) * 16 - e.cam[0]) * e.zoom / R.viewW * r.width, r.top + ((ty + 0.5) * 16 - e.cam[1]) * e.zoom / R.viewH * r.height];
+  }, [tx, ty]);
+}
 const player = (page) => page.evaluate(() => { const s = window.__runekeep.run.state; return { x: s.p.x, y: s.p.y, ground: s.p.ground, tick: s.tick, won: s.won, dead: s.dead }; });
 
 test('desktop: menu, level select and keyboard play', async () => {
@@ -182,7 +190,7 @@ test('editor: paint, validate, verify with the solver, test-play, share and re-i
   const { ctx, page, errors } = await open();
   await page.click('#btnEditor');
   await page.waitForFunction(() => window.__runekeep.editor.def);
-  const cell = async (tx, ty) => { const b = await page.locator('#view').boundingBox(); return [b.x + (tx + 0.5) * b.width / 24, b.y + (ty + 0.5) * b.height / 15]; };
+  const cell = (tx, ty) => cellAt(page, tx, ty);
   await page.click('.tool[data-ch="$"]');
   await page.mouse.click(...await cell(6, 13));
   await page.click('.tool[data-ch="#"]');
@@ -218,6 +226,45 @@ test('editor: paint, validate, verify with the solver, test-play, share and re-i
   await page2.goto(`${url}#l=${code}`);
   await page2.waitForFunction(() => window.__runekeep?.run.state?.tick > 3);
   assert.deepEqual(await page2.evaluate(() => window.__runekeep.run.def.map), await page.evaluate(() => window.__runekeep.editor.def.map));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('editor: huge levels resize, pan, zoom, pinch and undo', async () => {
+  const { ctx, page, errors } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.click('#btnEditor');
+  await page.waitForFunction(() => window.__runekeep.editor.def);
+  const ed = () => page.evaluate(() => { const e = window.__runekeep.editor; return { map: e.def.map, cam: e.cam, zoom: e.zoom }; });
+  await page.selectOption('#edW', '96'); await page.selectOption('#edH', '48');
+  let s = await ed();
+  assert.equal(s.map.length, 48); assert.equal(s.map[0].length, 96);
+  assert.equal(s.map[47], '#'.repeat(96), 'the floor moves down with the bottom edge');
+  assert.ok(s.map.every((r) => r[0] === '#' && r[95] === '#'), 'side walls run the full height');
+  assert.equal(s.map[13].indexOf('@'), 2, 'what was there stays put');
+  // Pan with arrow keys, then paint a tile far from the start.
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  s = await ed();
+  assert.ok(s.cam[0] > 1000 && s.cam[1] > 300, `view moved: ${s.cam}`);
+  await page.click('.tool[data-ch="$"]');
+  await page.touchscreen.tap(...await cellAt(page, 80, 40));
+  assert.equal((await ed()).map[40][80], '$');
+  // A two-finger pinch zooms out and paints nothing.
+  const [cx, cy] = await cellAt(page, 80, 40), cdp = await ctx.newCDPSession(page), before = (await ed()).map.join('');
+  const touch = (type, d) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }] });
+  await touch('touchStart', 120);
+  for (const d of [100, 80, 60, 40]) await touch('touchMove', d);
+  await touch('touchEnd');
+  s = await ed();
+  assert.ok(s.zoom < 0.5, `pinched out to ${s.zoom}`);
+  assert.equal(s.map.join(''), before, 'a pinch paints nothing');
+  // Undo takes back the gem, then the resize.
+  await page.click('#edUndo');
+  assert.equal((await ed()).map[40][80], ' ');
+  await page.click('#edUndo'); await page.click('#edUndo');
+  s = await ed();
+  assert.equal(s.map.length, 15); assert.equal(s.map[0].length, 24);
+  assert.equal(await page.inputValue('#edW'), '24');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

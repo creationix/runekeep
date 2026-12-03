@@ -5,7 +5,7 @@
 // solver and the test-suite all drive this exact same code.
 
 // W x H is one screen: the smallest a level can be, and the size the editor makes. Larger levels scroll.
-export const PX = 16, TILE = 256, W = 24, H = 15, MAX_W = 96, MAX_H = 48;
+export const TILE = 256, W = 24, H = 15, MAX_W = 96, MAX_H = 48;
 export const T = { EMPTY: 0, STONE: 1, LEDGE: 2, LADDER: 3, ROPE: 4, SPIKES: 5, CRUMBLE: 6, FLAME: 7 };
 export const IN = { L: 1, R: 2, U: 4, D: 8, JUMP: 16, CAST: 32 };
 

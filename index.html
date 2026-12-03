@@ -6,7 +6,7 @@
 <meta name="app-update" content="manual">
 <meta name="release" content="dev">
 <title>Runekeep</title>
-<meta name="description" content="Runekeep - a single-screen wizard puzzle platformer with a built-in level editor. Plays offline.">
+<meta name="description" content="Runekeep - a wizard puzzle platformer with a built-in level editor. Plays offline.">
 <meta name="theme-color" content="#0b0d2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -95,6 +95,7 @@
       <button id="edBack" class="btn small">Done</button>
       <input id="edName" maxlength="40" aria-label="Level name" class="grow">
       <select id="edTheme" aria-label="Theme"></select>
+      <span><select id="edW" aria-label="Width"></select> × <select id="edH" aria-label="Height"></select></span>
     </header>
     <div id="stage"><canvas id="view"></canvas><div id="banner" hidden></div></div>
     <div id="touch">
@@ -109,6 +110,7 @@
       <div class="row">
         <button id="edTest" class="btn small primary">Test play</button>
         <button id="edVerify" class="btn small">Verify winnable</button>
+        <button id="edUndo" class="btn small">Undo</button>
         <button id="edShare" class="btn small">Share</button>
         <button id="edClear" class="btn small ghost">Clear</button>
       </div>

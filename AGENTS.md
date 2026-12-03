@@ -1,6 +1,6 @@
 # Runekeep: notes for coding agents
 
-An original single-screen wizard puzzle platformer. Plain static files: no framework, no build, no npm packages in what's served.
+An original wizard puzzle platformer. Plain static files: no framework, no build, no npm packages in what's served.
 See README.md for the layout of the code.
 
 ## Rules for this project
@@ -11,7 +11,7 @@ See README.md for the layout of the code.
 - **Levels must be proven winnable.** After changing `src/levels.js`, run `npm run solve` and `npm test`. Stored solutions must win
   without losing a heart.
 - **Tests:** `npm test` (budget, physics, levels, PWA) on every change; `npm run test:e2e` (headless Chromium) for anything in the UI.
-- **Two hosts.** The game is served by revision (below) and by GitHub Pages from `main` (`creationix.github.io/ultimate-wizard-redux`).
+- **Two hosts.** The game is served by revision (below) and by GitHub Pages from `main` (`creationix.github.io/runekeep`).
   `src/update.js` registers revision's service worker when `window.appUpdate` exists and the project's own `sw.js` otherwise, so
   keep `sw.js`'s precache list current (a test checks it) and keep every path relative so the GitHub Pages subpath works.
 - **Updates never interrupt play.** A level in progress, a pause, an open dialog or the editor all count as busy; a new version is taken

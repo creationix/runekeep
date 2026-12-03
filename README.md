@@ -25,8 +25,9 @@ Or host the repository root on any static host. For GitHub Pages choose
 
 Gamepads work too (d-pad or stick to move, A to jump, X to cast, Start to pause; they also drive the menus). Take the key, reach the door; gems are optional. Fifteen
 levels are built in: ten single-screen chambers, then five larger levels that scroll with
-the wizard. The **level editor** lets you paint your own chambers, have
-the solver prove they can be won, and share them as a link.
+the wizard. The **level editor** lets you paint your own chambers, from one screen up to
+96 × 48 tiles (pan with two fingers, the wheel or the arrow keys; pinch or Ctrl+wheel to zoom;
+Undo or Ctrl+Z), have the solver prove they can be won, and share them as a link.
 
 ## How it is put together
 
